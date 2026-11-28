@@ -203,19 +203,19 @@ function terms(value: string) {
   return value.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)?.filter((term) => !stopWords.has(term)) ?? [];
 }
 
-export function findAssistantSources(passages: AssistantPassage[], query: string, pagePath = "") {
+export function findAssistantSources(passages: AssistantPassage[], query: string, pagePath = "", priorQuestion = "") {
   const queryTerms = [...new Set(terms(query))];
-  if (queryTerms.length === 0) return [];
+  const priorTerms = [...new Set(terms(priorQuestion))].filter((term) => !queryTerms.includes(term));
+  if (queryTerms.length === 0 && priorTerms.length === 0) return [];
   return passages
     .map((passage) => {
       const title = terms(passage.title);
       const body = terms(passage.text);
-      let score = 0;
-      for (const term of queryTerms) {
-        const titleCount = title.filter((item) => item === term).length;
-        const bodyCount = body.filter((item) => item === term).length;
-        score += titleCount * 4 + Math.min(bodyCount, 4);
-      }
+      const matchScore = (term: string) => title.filter((item) => item === term).length * 4
+        + Math.min(body.filter((item) => item === term).length, 4);
+      const directScore = queryTerms.reduce((sum, term) => sum + matchScore(term), 0);
+      const contextScore = priorTerms.reduce((sum, term) => sum + matchScore(term), 0);
+      let score = directScore + Math.min(contextScore, 12) * 0.75;
       if (score > 0 && pagePath && passage.source.split("#")[0] === pagePath) score += 2;
       return { passage, score };
     })
