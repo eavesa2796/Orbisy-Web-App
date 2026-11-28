@@ -65,6 +65,19 @@
   padding: 18px 20px;
   border-bottom: 1px solid var(--border);
 }
+.project-assistant-reset {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: .35rem .45rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent-2);
+  font: inherit;
+  font-size: .75rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.project-assistant-reset:disabled { opacity: .6; cursor: wait; }
 .project-assistant-header .eyebrow { font-size: .69rem; }
 .project-assistant-header h2 {
   margin-top: 5px;

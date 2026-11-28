@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MessageCircle, Send, X } from "lucide-react";
+import { ASSISTANT_ANSWER_LIMIT, ASSISTANT_HISTORY_LIMIT, ASSISTANT_QUESTION_LIMIT, type AssistantExchange } from "@/lib/project-assistant-conversation";
 import "./project-assistant.css";
 
 type Source = { title: string; href: string };
@@ -29,6 +30,11 @@ const pageStarters: Record<string, string[]> = {
   "/project-planning": ["What goes into a written proposal?", "What should our board review before approving a project?", "Can I speak with a developer?"],
 };
 
+const welcome: Turn = {
+  role: "assistant",
+  content: "Hi, I can help you plan an association website, member portal, or integration. Tell me what you’re trying to improve, or pick a question below. You can ask follow-up questions as we go.",
+};
+
 export function ProjectAssistant() {
   const pathname = usePathname();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -37,12 +43,15 @@ export function ProjectAssistant() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<Turn[]>([
-    {
-      role: "assistant",
-      content: "Hi, I can answer questions about Orbisy’s services and project planning using published website information. Your question and relevant public excerpts are sent to OpenAI’s GPT-5 mini through Vercel AI Gateway to prepare a reply. This chat isn’t saved as an inquiry in Orbisy. Please don’t share confidential information.",
-    },
-  ]);
+  const [messages, setMessages] = useState<Turn[]>([welcome]);
+  const [history, setHistory] = useState<AssistantExchange[]>([]);
+
+  function startOver() {
+    setMessages([welcome]);
+    setHistory([]);
+    setDraft("");
+    inputRef.current?.focus();
+  }
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
@@ -71,6 +80,7 @@ export function ProjectAssistant() {
         body: JSON.stringify({
           message: question,
           pagePath: pathname,
+          history,
         }),
       });
       const result = await response.json() as ApiResult;
@@ -81,6 +91,10 @@ export function ProjectAssistant() {
           handoff: true,
         }]);
       } else {
+        if (result.answer && !result.handoff) {
+          const answer = result.answer.slice(0, ASSISTANT_ANSWER_LIMIT);
+          setHistory((current) => [...current, { question, answer }].slice(-ASSISTANT_HISTORY_LIMIT));
+        }
         setMessages((current) => [...current, {
           role: "assistant",
           content: result.answer ?? "I can’t confirm that from the public site.",
@@ -117,6 +131,7 @@ export function ProjectAssistant() {
               <p className="eyebrow">Orbisy project assistant</p>
               <h2 id="project-assistant-title">Find a useful next step.</h2>
             </div>
+            {messages.length > 1 && <button type="button" className="project-assistant-reset" onClick={startOver} disabled={busy}>Start over</button>}
             <button type="button" className="project-assistant-close" onClick={closePanel} aria-label="Close project assistant">
               <X size={18} aria-hidden="true" />
             </button>
@@ -172,7 +187,7 @@ export function ProjectAssistant() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Ask about services, scope, or planning…"
-              maxLength={800}
+              maxLength={ASSISTANT_QUESTION_LIMIT}
               rows={2}
               disabled={busy}
             />
@@ -182,7 +197,7 @@ export function ProjectAssistant() {
           </form>
 
           <p id="project-assistant-disclosure" className="project-assistant-disclosure">
-            Replies use public Orbisy pages and OpenAI’s GPT-5 mini through Vercel AI Gateway. Don’t share passwords, API keys, or confidential member data. <Link href="/privacy">Privacy</Link>
+            Your question, recent exchanges, and relevant public Orbisy pages may be sent to OpenAI through Vercel AI Gateway. Don’t share passwords, API keys, or confidential member data. <Link href="/privacy">Privacy</Link>
           </p>
         </section>
       )}
